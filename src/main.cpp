@@ -1,11 +1,13 @@
-#include "TradingApp.h"
-#include "InputHelper.h"
+#include "app/TradingApp.h"
+#include "app/InputHelper.h"
+#include <filesystem>
 #include <iostream>
 
 int main()
 {
     try
     {
+        std::filesystem::create_directories("data/users");
         TradingApp app;
         app.run();
     }

@@ -1,13 +1,21 @@
 # CM2005 Trading Platform (OOP midterm)
 
 ## Build & run
-Put `20200601.csv` (the market data) in the folder you run the program from, then:
+Put `20200601.csv` (the market data) in `data/20200601.csv`, then:
 
-    g++ -std=c++17 -O2 -o trading *.cpp
+    # bash / Git Bash / MSYS2
+    g++ -std=c++17 -O2 -Isrc -o trading src/main.cpp src/*/*.cpp
     ./trading
 
-(or use the included `CMakeLists.txt`). The program creates these files itself:
-`USERS_REGISTER.CSV`, `USERS_WALLET.CSV`, `USERS_WALLET_LOG.CSV`, `USERS_TRADING.CSV`.
+    # Windows PowerShell (does not expand *.cpp for g++)
+    g++ -std=c++17 -O2 -Isrc -o trading.exe (Get-ChildItem src -Recurse -Filter *.cpp).FullName
+    .\trading.exe
+
+In VS Code: **Ctrl+Shift+B** runs the "Build TradingPlatform" task (`.vscode/tasks.json`).
+Always run the program from the project root so `data/...` paths resolve.
+
+(or use the included `CMakeLists.txt`). The program creates `data/users/` and these files itself:
+`data/users/USERS_REGISTER.CSV`, `data/users/USERS_WALLET.CSV`, `data/users/USERS_WALLET_LOG.CSV`, `data/users/USERS_TRADING.CSV`.
 
 ## Template files to DELETE from your project
 `MerkelMain.cpp/.h`, `Wallet.cpp/.h` (old versions), `OrderBook.cpp/.h` (old versions),

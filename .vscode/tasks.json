@@ -1,0 +1,43 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build TradingPlatform",
+            "type": "process",
+            "command": "C:/msys64/ucrt64/bin/g++.exe",
+            "args": [
+                "-std=c++17",
+                "-g",
+                "-Wall",
+                "-Isrc",
+                "-o",
+                "trading.exe",
+                "src/main.cpp",
+                "src/app/TradingApp.cpp",
+                "src/app/InputHelper.cpp",
+                "src/market/OrderBookEntry.cpp",
+                "src/market/OrderBook.cpp",
+                "src/market/OHLCEntry.cpp",
+                "src/market/OHLCTable.cpp",
+                "src/users/UserManager.cpp",
+                "src/trading/Wallet.cpp",
+                "src/trading/TradingLog.cpp",
+                "src/trading/Simulator.cpp",
+                "src/io/CSVReader.cpp",
+                "src/io/CSVWriter.cpp",
+                "src/io/DateTimeUtils.cpp"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": ["$gcc"],
+            "group": { "kind": "build", "isDefault": true }
+        },
+        {
+            "label": "Run TradingPlatform",
+            "type": "process",
+            "command": "${workspaceFolder}/trading.exe",
+            "options": { "cwd": "${workspaceFolder}" },
+            "dependsOn": "Build TradingPlatform",
+            "problemMatcher": []
+        }
+    ]
+}

@@ -1,15 +1,15 @@
-#include "TradingApp.h"
-#include "InputHelper.h"
-#include "DateTimeUtils.h"
-#include "OHLCTable.h"
-#include "CSVWriter.h"
+#include "app/TradingApp.h"
+#include "app/InputHelper.h"
+#include "io/DateTimeUtils.h"
+#include "market/OHLCTable.h"
+#include "io/CSVWriter.h"
 #include <iostream>
 #include <iomanip>
 #include <cmath>
 #include <stdexcept>
 #include <algorithm>
 
-const std::string TradingApp::MARKET_FILE = "20200601.csv";
+const std::string TradingApp::MARKET_FILE = "data/20200601.csv";
 
 TradingApp::TradingApp() : orderBook(MARKET_FILE)
 {

@@ -1,10 +1,10 @@
 #pragma once
 
-#include "OrderBook.h"
-#include "UserManager.h"
-#include "TradingLog.h"
-#include "Wallet.h"
-#include "Simulator.h"
+#include "market/OrderBook.h"
+#include "users/UserManager.h"
+#include "trading/TradingLog.h"
+#include "trading/Wallet.h"
+#include "trading/Simulator.h"
 #include <memory>
 #include <string>
 #include <optional>

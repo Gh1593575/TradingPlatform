@@ -1,6 +1,6 @@
 #pragma once
 
-#include "OrderBookEntry.h"
+#include "market/OrderBookEntry.h"
 #include <string>
 #include <vector>
 #include <map>
@@ -38,7 +38,7 @@ struct ActivityStats
 class TradingLog
 {
     public:
-        explicit TradingLog(const std::string& file = "USERS_TRADING.CSV");
+        explicit TradingLog(const std::string& file = "data/users/USERS_TRADING.CSV");
 
         /** Appends one trade to the file */
         void append(const TradeRecord& record) const;

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "OHLCEntry.h"
-#include "OrderBookEntry.h"
+#include "market/OHLCEntry.h"
+#include "market/OrderBookEntry.h"
 #include <vector>
 #include <string>
 #include <ostream>

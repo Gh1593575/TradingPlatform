@@ -1,6 +1,6 @@
 #pragma once
 
-#include "User.h"
+#include "users/User.h"
 #include <string>
 #include <vector>
 
@@ -12,7 +12,7 @@
 class UserManager
 {
     public:
-        explicit UserManager(const std::string& registerFile = "USERS_REGISTER.CSV");
+        explicit UserManager(const std::string& registerFile = "data/users/USERS_REGISTER.CSV");
 
         /** Validation helpers - return true if valid, otherwise put a message in 'error' */
         static bool validateName(const std::string& name, std::string& error);

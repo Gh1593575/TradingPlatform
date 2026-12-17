@@ -27,8 +27,8 @@ class Wallet
 
         /** Loads the balance of the user (a 0 balance row is created if none exists) */
         explicit Wallet(const std::string& username,
-                        const std::string& walletFile = "USERS_WALLET.CSV",
-                        const std::string& logFile = "USERS_WALLET_LOG.CSV");
+                        const std::string& walletFile = "data/users/USERS_WALLET.CSV",
+                        const std::string& logFile = "data/users/USERS_WALLET_LOG.CSV");
 
         double getBalance() const { return balance; }
         const std::string& getUsername() const { return username; }

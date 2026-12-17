@@ -1,8 +1,8 @@
 #pragma once
 
-#include "OrderBook.h"
-#include "TradingLog.h"
-#include "Wallet.h"
+#include "market/OrderBook.h"
+#include "trading/TradingLog.h"
+#include "trading/Wallet.h"
 #include <vector>
 #include <string>
 #include <random>
