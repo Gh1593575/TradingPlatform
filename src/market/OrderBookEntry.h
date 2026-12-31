@@ -2,34 +2,43 @@
 
 #include <string>
 
-enum class OrderBookType{bid, ask, unknown};
+// bid or ask side
+enum class OrderBookType
+{
+    bid,
+    ask,
+    unknown
+};
 
-/** One row of trading data: a bid or an ask for a product at a time. */
+// one order book row
 class OrderBookEntry
 {
-    public:
-        OrderBookEntry( double _price,
-                        double _amount,
-                        std::string _timestamp,
-                        std::string _product,
-                        OrderBookType _orderType,
-                        std::string username = "dataset");
+public:
+    // construct an order entry
+    OrderBookEntry(double entryPrice,
+                   double entryAmount,
+                   std::string entryTimestamp,
+                   std::string entryProduct,
+                   OrderBookType entryType,
+                   std::string entryUsername = "dataset");
 
-        static OrderBookType stringToOrderBookType(const std::string& s);
-        static std::string orderBookTypeToString(OrderBookType type);
+    // string to enum
+    static OrderBookType stringToOrderBookType(const std::string& s);
+    // enum to string
+    static std::string orderBookTypeToString(OrderBookType type);
+    // quote currency after slash
+    static std::string quoteCurrency(const std::string& product);
 
-        /** "ETH/BTC" -> "BTC" (the currency the price is quoted in) */
-        static std::string quoteCurrency(const std::string& product);
+    // sort helper by timestamp
+    static bool compareByTimestamp(const OrderBookEntry& e1, const OrderBookEntry& e2)
+    {
+        return e1.timestamp < e2.timestamp;
+    }
 
-        static bool compareByTimestamp(const OrderBookEntry& e1, const OrderBookEntry& e2)
-        {
-            return e1.timestamp < e2.timestamp;
-        }
-
-        double price;
-        double amount;
-        std::string timestamp;
-        std::string product;
-        OrderBookType orderType;
-        std::string username;
+    double price = 0;
+    double amount = 0;
+    std::string timestamp;
+    std::string product;
+    OrderBookType orderType = OrderBookType::unknown;
+    std::string username;
 };

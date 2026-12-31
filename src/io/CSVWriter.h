@@ -3,23 +3,22 @@
 #include <string>
 #include <vector>
 
-/** Writes the user data CSV files (register, wallet, wallet log, trading log). */
+// writes user CSV files
 class CSVWriter
 {
-    public:
-        /** Appends one row. If the file is new/empty the header line is written first. */
-        static void appendRow(const std::string& file,
-                              const std::string& header,
-                              const std::vector<std::string>& row);
+public:
+    // append one row
+    static void appendRow(const std::string& file,
+                          const std::string& header,
+                          const std::vector<std::string>& row);
+    // overwrite entire file
+    static void writeAll(const std::string& file,
+                         const std::string& header,
+                         const std::vector<std::vector<std::string>>& rows);
+    // format double for CSV
+    static std::string num(double value, int decimals = 8);
 
-        /** Replaces the whole file with the header + rows */
-        static void writeAll(const std::string& file,
-                             const std::string& header,
-                             const std::vector<std::vector<std::string>>& rows);
-
-        /** Formats a number with fixed decimals for storing in a CSV */
-        static std::string num(double value, int decimals = 8);
-
-    private:
-        static std::string join(const std::vector<std::string>& row);
+private:
+    // join fields with commas
+    static std::string join(const std::vector<std::string>& row);
 };

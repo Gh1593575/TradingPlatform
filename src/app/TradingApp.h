@@ -1,74 +1,88 @@
 #pragma once
 
 #include "market/OrderBook.h"
-#include "users/UserManager.h"
 #include "trading/TradingLog.h"
 #include "trading/Wallet.h"
-#include "trading/Simulator.h"
+#include "users/UserManager.h"
+#include <functional>
 #include <memory>
-#include <string>
 #include <optional>
+#include <string>
 #include <vector>
 
-/**
- * TASK 5: the interactive console application (menus + input handling).
- * Before login only register / login / reset are offered; trading features
- * become available once a user has logged in with valid credentials.
- */
+// interactive console trading app
 class TradingApp
 {
-    public:
-        /** Loads the market data and the saved trading history */
-        TradingApp();
+public:
+    // loads market and saved trades
+    TradingApp();
+    // main menu loop
+    void run();
 
-        /** Runs the menu loop until the user exits */
-        void run();
+private:
+    // read-only market dataset
+    static const std::string MARKET_FILE;
 
-    private:
-        static const std::string MARKET_FILE;
+    OrderBook orderBook;
+    UserManager userManager;
+    TradingLog tradingLog;
+    // set only while logged in
+    std::unique_ptr<Wallet> wallet;
+    User currentUser;
+    bool loggedIn = false;
 
-        OrderBook orderBook;
-        UserManager userManager;
-        TradingLog tradingLog;
-        std::unique_ptr<Wallet> wallet;   // only exists while a user is logged in
-        User currentUser;
-        bool loggedIn = false;
+    // pre-login menu
+    bool guestMenu();
+    // post-login menu
+    void userMenu();
 
-        // menus
-        bool guestMenu();                 // returns false when the user chooses to exit
-        void userMenu();
+    // register new account
+    void registerUser();
+    // log in existing user
+    void login();
+    // reset forgotten password
+    void resetPassword();
+    // end session
+    void logout();
 
-        // TASK 2
-        void registerUser();
-        void login();
-        void resetPassword();
-        void logout();
+    // OHLC summary view
+    void showOHLC();
 
-        // TASK 1
-        void showOHLC();
+    // place ask or bid
+    void placeOrder(OrderBookType type);
+    // show USDT balance
+    void showBalance();
+    // deposit funds
+    void depositMoney();
+    // withdraw funds
+    void withdrawMoney();
+    // last 5 trades
+    void showRecentTrades();
+    // totals per product
+    void showActivityStats();
+    // last 10 wallet entries
+    void showWalletHistory();
 
-        // TASK 3
-        void placeOrder(OrderBookType type);
-        void showBalance();
-        void depositMoney();
-        void withdrawMoney();
-        void showRecentTrades();
-        void showActivityStats();
-        void showWalletHistory();
+    // run 5-day simulation
+    void runSimulation();
 
-        // TASK 4
-        void runSimulation();
+    // ask for valid product
+    std::string promptProduct();
+    // optional date/time input
+    std::optional<long long> promptDateTime(const std::string& prompt, bool isEndOfRange);
+    // from/to date filter
+    void promptDateRange(std::optional<long long>& from, std::optional<long long>& to);
+    // prompt until validator accepts
+    bool promptValidatedText(const std::string& prompt,
+                             const std::function<bool(const std::string&, std::string&)>& validator,
+                             std::string& out);
+    // enter and confirm password
+    bool promptNewPassword(std::string& password);
 
-        // input helpers
-        std::string promptProduct();
-        std::optional<long long> promptDateTime(const std::string& prompt, bool isEndOfRange);
-        void promptDateRange(std::optional<long long>& from, std::optional<long long>& to);
-        bool promptValidatedText(const std::string& prompt,
-                                 bool (*validator)(const std::string&, std::string&),
-                                 std::string& out);
-        bool promptNewPassword(std::string& password);
-
-        // output helpers
-        void printProducts() const;
-        static void printTradeTable(const std::vector<TradeRecord>& trades);
+    // merge trades into order book
+    void syncTradesToOrderBook(const std::vector<TradeRecord>& trades);
+    // list available products
+    void printProducts() const;
+    // print formatted trade table
+    static void printTradeTable(const std::vector<TradeRecord>& trades);
 };

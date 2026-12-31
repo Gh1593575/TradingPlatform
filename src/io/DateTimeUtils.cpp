@@ -1,9 +1,22 @@
 #include "io/DateTimeUtils.h"
-#include <cstdio>
-#include <ctime>
+#include <cctype>
 #include <chrono>
+#include <cstdio>
 
-// Days since 1970-01-01 for a civil date (proleptic Gregorian calendar).
+namespace
+{
+struct CalendarTime
+{
+    int year = 0;
+    unsigned month = 0;
+    unsigned day = 0;
+    int hour = 0;
+    int minute = 0;
+    int second = 0;
+};
+}
+
+// days since 1970-01-01 (Hinnant algorithm)
 long long DateTimeUtils::daysFromCivil(int y, unsigned m, unsigned d)
 {
     y -= m <= 2;
@@ -14,7 +27,7 @@ long long DateTimeUtils::daysFromCivil(int y, unsigned m, unsigned d)
     return era * 146097 + static_cast<long long>(doe) - 719468;
 }
 
-// Inverse of daysFromCivil.
+// inverse of daysFromCivil
 void DateTimeUtils::civilFromDays(long long z, int& y, unsigned& m, unsigned& d)
 {
     z += 719468;
@@ -29,62 +42,117 @@ void DateTimeUtils::civilFromDays(long long z, int& y, unsigned& m, unsigned& d)
     y += (m <= 2);
 }
 
+// split epoch into calendar parts
+static CalendarTime splitEpoch(long long epoch, void (*toCivil)(long long, int&, unsigned&, unsigned&))
+{
+    long long days = epoch / DateTimeUtils::SECONDS_PER_DAY;
+    long long rem = epoch % DateTimeUtils::SECONDS_PER_DAY;
+    // handle pre-1970 epochs
+    if (rem < 0)
+    {
+        rem += DateTimeUtils::SECONDS_PER_DAY;
+        --days;
+    }
+    CalendarTime ct;
+    toCivil(days, ct.year, ct.month, ct.day);
+    ct.hour = static_cast<int>(rem / 3600);
+    ct.minute = static_cast<int>((rem % 3600) / 60);
+    ct.second = static_cast<int>(rem % 60);
+    return ct;
+}
+
+// parse supported date/time formats
 bool DateTimeUtils::parse(const std::string& text, long long& epoch, bool* hasTime)
 {
-    if (text.empty() || text.size() > 40) return false;
+    if (text.empty() || text.size() > 40)
+    {
+        return false;
+    }
 
-    // accept both 2020/06/01 and 2020-06-01 by normalising the separators
+    // accept / or - separators
     std::string s = text;
-    for (char& c : s) { if (c == '/') c = '-'; }
+    for (char& c : s)
+    {
+        if (c == '/')
+        {
+            c = '-';
+        }
+    }
 
-    int y = 0, mo = 0, d = 0, h = 0, mi = 0, sec = 0;
-    int n = std::sscanf(s.c_str(), "%d-%d-%d %d:%d:%d", &y, &mo, &d, &h, &mi, &sec);
-    // n == 3: date only, n == 5: date + HH:MM, n == 6: date + HH:MM:SS (fraction ignored)
-    if (n != 3 && n != 5 && n != 6) return false;
+    int y = 0;
+    int mo = 0;
+    int d = 0;
+    int h = 0;
+    int mi = 0;
+    int sec = 0;
+    int consumed = 0;
+    int n = std::sscanf(s.c_str(), "%d-%d-%d%n %d:%d%n:%d%n",
+                        &y, &mo, &d, &consumed, &h, &mi, &consumed, &sec, &consumed);
+    // date, date+HM, or date+HMS
+    if (n != 3 && n != 5 && n != 6)
+    {
+        return false;
+    }
 
-    if (y < 1970 || y > 2999 || mo < 1 || mo > 12 || d < 1 || d > 31) return false;
-    if (h < 0 || h > 23 || mi < 0 || mi > 59 || sec < 0 || sec > 59) return false;
+    // reject trailing junk except fraction
+    if (consumed != static_cast<int>(s.size()))
+    {
+        if (n != 6 || s[consumed] != '.' || consumed + 1 >= static_cast<int>(s.size()))
+        {
+            return false;
+        }
+        for (size_t i = static_cast<size_t>(consumed) + 1; i < s.size(); ++i)
+        {
+            if (!std::isdigit(static_cast<unsigned char>(s[i])))
+            {
+                return false;
+            }
+        }
+    }
 
-    // reject impossible dates such as 2020-02-30 by round-tripping through the calendar
+    if (y < 1970 || y > 2999 || mo < 1 || mo > 12 || d < 1 || d > 31)
+    {
+        return false;
+    }
+    if (h < 0 || h > 23 || mi < 0 || mi > 59 || sec < 0 || sec > 59)
+    {
+        return false;
+    }
+
+    // reject impossible dates (Feb 30)
     long long days = daysFromCivil(y, static_cast<unsigned>(mo), static_cast<unsigned>(d));
-    int y2; unsigned m2, d2;
+    int y2 = 0;
+    unsigned m2 = 0;
+    unsigned d2 = 0;
     civilFromDays(days, y2, m2, d2);
-    if (y2 != y || static_cast<int>(m2) != mo || static_cast<int>(d2) != d) return false;
+    if (y2 != y || static_cast<int>(m2) != mo || static_cast<int>(d2) != d)
+    {
+        return false;
+    }
 
     epoch = days * SECONDS_PER_DAY + h * 3600 + mi * 60 + sec;
-    if (hasTime != nullptr) *hasTime = (n >= 5);
+    if (hasTime != nullptr)
+    {
+        *hasTime = (n >= 5);
+    }
     return true;
 }
 
 std::string DateTimeUtils::formatMinute(long long epoch)
 {
-    long long days = epoch / SECONDS_PER_DAY;
-    long long rem = epoch % SECONDS_PER_DAY;
-    if (rem < 0) { rem += SECONDS_PER_DAY; --days; }
-    int y; unsigned m, d;
-    civilFromDays(days, y, m, d);
+    CalendarTime ct = splitEpoch(epoch, civilFromDays);
     char buf[32];
-    std::snprintf(buf, sizeof(buf), "%04d-%02u-%02u %02d:%02d", y, m, d,
-                  static_cast<int>(rem / 3600), static_cast<int>((rem % 3600) / 60));
+    std::snprintf(buf, sizeof(buf), "%04d-%02u-%02u %02d:%02d",
+                  ct.year, ct.month, ct.day, ct.hour, ct.minute);
     return buf;
-}
-
-std::string DateTimeUtils::formatDate(long long epoch)
-{
-    return formatMinute(epoch).substr(0, 10);
 }
 
 std::string DateTimeUtils::formatDataset(long long epoch, int micros)
 {
-    long long days = epoch / SECONDS_PER_DAY;
-    long long rem = epoch % SECONDS_PER_DAY;
-    if (rem < 0) { rem += SECONDS_PER_DAY; --days; }
-    int y; unsigned m, d;
-    civilFromDays(days, y, m, d);
+    CalendarTime ct = splitEpoch(epoch, civilFromDays);
     char buf[48];
-    std::snprintf(buf, sizeof(buf), "%04d/%02u/%02u %02d:%02d:%02d.%06d", y, m, d,
-                  static_cast<int>(rem / 3600), static_cast<int>((rem % 3600) / 60),
-                  static_cast<int>(rem % 60), micros);
+    std::snprintf(buf, sizeof(buf), "%04d/%02u/%02u %02d:%02d:%02d.%06d",
+                  ct.year, ct.month, ct.day, ct.hour, ct.minute, ct.second, micros);
     return buf;
 }
 
@@ -100,6 +168,9 @@ std::string DateTimeUtils::currentTimestamp()
 long long DateTimeUtils::startOfDay(long long epoch)
 {
     long long r = epoch % SECONDS_PER_DAY;
-    if (r < 0) r += SECONDS_PER_DAY;
+    if (r < 0)
+    {
+        r += SECONDS_PER_DAY;
+    }
     return epoch - r;
 }

@@ -1,22 +1,32 @@
 #include "market/OHLCEntry.h"
 #include "io/DateTimeUtils.h"
 
-OHLCEntry::OHLCEntry(long long _bucketStart, double firstPrice)
-: bucketStart(_bucketStart),
-  open(firstPrice),
-  high(firstPrice),
-  low(firstPrice),
-  close(firstPrice)
+// seed OHLC from first price
+OHLCEntry::OHLCEntry(long long startEpoch, double firstPrice)
+    : bucketStart(startEpoch),
+      open(firstPrice),
+      high(firstPrice),
+      low(firstPrice),
+      close(firstPrice)
 {
 }
 
+// update high, low, close
 void OHLCEntry::addPrice(double price)
 {
-    if (price > high) high = price;
-    if (price < low) low = price;
-    close = price; // entries arrive in time order, so the latest price is the close
+    if (price > high)
+    {
+        high = price;
+    }
+    if (price < low)
+    {
+        low = price;
+    }
+    // newest price becomes close
+    close = price;
 }
 
+// format bucket timestamp
 std::string OHLCEntry::getLabel() const
 {
     return DateTimeUtils::formatMinute(bucketStart);

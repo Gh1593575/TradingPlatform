@@ -3,45 +3,42 @@
 #include "market/OrderBook.h"
 #include "trading/TradingLog.h"
 #include "trading/Wallet.h"
-#include <vector>
-#include <string>
 #include <random>
+#include <string>
+#include <vector>
 
-/** Outcome of running a simulation. */
+// simulation outcome summary
 struct SimulationResult
 {
     std::vector<TradeRecord> executed;
-    std::vector<TradeRecord> skipped;   // bids the wallet could not afford
+    std::vector<TradeRecord> skipped;
 };
 
-/**
- * TASK 4: generates and executes simulated trades.
- * For every product in the market data it creates FIVE asks and FIVE bids,
- * spread over FIVE consecutive dates that follow the last record.
- */
+// simulated trade generator
 class Simulator
 {
-    public:
-        static const int NUM_DAYS = 5;
+public:
+    // days per simulation run
+    static const int NUM_DAYS = 5;
 
-        Simulator(const OrderBook& orderBook, const TradingLog& tradingLog);
+    // wire up book and log
+    Simulator(const OrderBook& sourceOrderBook, TradingLog& sourceTradingLog);
 
-        /** Builds the (not yet executed) trades, sorted by time */
-        std::vector<TradeRecord> generatePlan(const std::string& username);
+    // generate chronological trade plan
+    std::vector<TradeRecord> generatePlan(const std::string& username);
+    // extra USDT needed to finish
+    static double calculateShortfall(const std::vector<TradeRecord>& plan, double startingBalance);
+    // run plan against wallet
+    SimulationResult execute(std::vector<TradeRecord>& plan, Wallet& wallet);
 
-        /** How much extra money would be needed for EVERY trade in the plan to succeed
-         *  (asks add money, bids take it, processed in time order). 0 if the balance is enough. */
-        static double calculateShortfall(const std::vector<TradeRecord>& plan, double startingBalance);
+private:
+    const OrderBook& orderBook;
+    TradingLog& tradingLog;
+    // 64-bit Mersenne Twister RNG
+    std::mt19937_64 rng;
 
-        /** Runs the plan against the wallet; trades that cannot be afforded are skipped, not fatal.
-         *  Executed trades are appended to USERS_TRADING.CSV and the wallet files. */
-        SimulationResult execute(std::vector<TradeRecord>& plan, Wallet& wallet);
-
-    private:
-        const OrderBook& orderBook;
-        const TradingLog& tradingLog;
-        std::mt19937_64 rng;
-
-        double randomBetween(double lo, double hi);
-        static double round8(double value);
+    // uniform random in [lo, hi]
+    double randomBetween(double lo, double hi);
+    // round to 8 decimal places
+    static double round8(double value);
 };

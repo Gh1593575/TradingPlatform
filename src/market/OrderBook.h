@@ -1,59 +1,64 @@
 #pragma once
 
 #include "market/OrderBookEntry.h"
+#include <map>
+#include <optional>
 #include <string>
 #include <vector>
-#include <map>
-#include <set>
-#include <optional>
 
-/**
- * Holds all trading data in memory: the (read-only) market CSV plus any
- * user trades added during the session. The market file itself is never modified.
- */
+// in-memory order book
 class OrderBook
 {
-    public:
-        /** Constructs the order book by reading the market CSV file */
-        explicit OrderBook(const std::string& marketFile);
+public:
+    // load market CSV file
+    explicit OrderBook(const std::string& marketFile);
 
-        /** Number of entries held (market + user trades) */
-        size_t size() const { return orders.size(); }
+    // total entries stored
+    size_t size() const
+    {
+        return totalOrders;
+    }
 
-        /** All products found in the market dataset, alphabetically */
-        std::vector<std::string> getKnownProducts() const;
-        bool isKnownProduct(const std::string& product) const;
+    // sorted list of products
+    std::vector<std::string> getKnownProducts() const;
+    // check if product exists
+    bool isKnownProduct(const std::string& product) const;
+    // query orders with optional range
+    std::vector<OrderBookEntry> getOrders(OrderBookType type,
+                                          const std::string& product,
+                                          std::optional<long long> from = std::nullopt,
+                                          std::optional<long long> to = std::nullopt) const;
+    // merge new sorted entries
+    void addEntries(std::vector<OrderBookEntry> newEntries);
+    // average market price
+    double getMeanPrice(const std::string& product) const;
+    // order value in USDT
+    double getUsdtValue(const std::string& product, double price, double amount) const;
 
-        /** Orders matching the type and product, optionally limited to [from, to] (epoch seconds, inclusive) */
-        std::vector<OrderBookEntry> getOrders(OrderBookType type,
-                                              const std::string& product,
-                                              std::optional<long long> from = std::nullopt,
-                                              std::optional<long long> to = std::nullopt) const;
+    // first dataset timestamp
+    std::string getFirstMarketTimestamp() const
+    {
+        return firstTimestamp;
+    }
 
-        /** Adds entries (e.g. new user trades) keeping the book sorted by timestamp */
-        void addEntries(std::vector<OrderBookEntry> newEntries);
+    // last dataset timestamp
+    std::string getLastMarketTimestamp() const
+    {
+        return lastTimestamp;
+    }
 
-        /** Mean price of the product over the market dataset (0 if unknown) */
-        double getMeanPrice(const std::string& product) const;
+private:
+    // running price totals
+    struct PriceStats
+    {
+        double priceSum = 0;
+        long long count = 0;
+    };
 
-        /** Value of price*amount converted to USDT, using the dataset's mean BTC/USDT rate
-         *  when the product is quoted in BTC. Throws std::runtime_error if no rate exists. */
-        double getUsdtValue(const std::string& product, double price, double amount) const;
-
-        /** First/last timestamp strings of the market dataset */
-        std::string getFirstMarketTimestamp() const { return firstTimestamp; }
-        std::string getLastMarketTimestamp() const { return lastTimestamp; }
-
-    private:
-        struct PriceStats
-        {
-            double priceSum = 0;
-            long long count = 0;
-        };
-
-        std::vector<OrderBookEntry> orders;
-        std::map<std::string, PriceStats> priceStats;
-        std::set<std::string> products;
-        std::string firstTimestamp;
-        std::string lastTimestamp;
+    // orders indexed by product
+    std::map<std::string, std::vector<OrderBookEntry>> ordersByProduct;
+    std::map<std::string, PriceStats> priceStats;
+    size_t totalOrders = 0;
+    std::string firstTimestamp;
+    std::string lastTimestamp;
 };

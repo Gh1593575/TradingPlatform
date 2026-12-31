@@ -3,8 +3,24 @@
 #include <algorithm>
 #include <cmath>
 
-Simulator::Simulator(const OrderBook& ob, const TradingLog& log)
-: orderBook(ob), tradingLog(log), rng(std::random_device{}())
+namespace
+{
+constexpr double DECIMAL_SCALE = 1e8;
+constexpr double MIN_VALUE = 1e-8;
+constexpr double DAILY_DRIFT_LIMIT = 0.01;
+constexpr double BASE_SPREAD = 0.002;
+constexpr double EXTRA_SPREAD = 0.01;
+constexpr double MIN_TRADE_USDT = 50.0;
+constexpr double MAX_TRADE_USDT = 500.0;
+constexpr double MARKET_OPEN_SEC = 9 * 3600;
+constexpr double MARKET_CLOSE_SEC = 17 * 3600 - 1;
+}
+
+// store references and seed RNG
+Simulator::Simulator(const OrderBook& sourceOrderBook, TradingLog& sourceTradingLog)
+    : orderBook(sourceOrderBook),
+      tradingLog(sourceTradingLog),
+      rng(std::random_device{}())
 {
 }
 
@@ -14,19 +30,18 @@ double Simulator::randomBetween(double lo, double hi)
     return dist(rng);
 }
 
+// dataset uses 8 decimal places
 double Simulator::round8(double value)
 {
-    return std::round(value * 1e8) / 1e8; // the dataset uses up to 8 decimal places
+    return std::round(value * DECIMAL_SCALE) / DECIMAL_SCALE;
 }
 
+// create 5-day ask/bid trade plan
 std::vector<TradeRecord> Simulator::generatePlan(const std::string& username)
 {
     std::vector<TradeRecord> plan;
 
-    // --- Handling the date gap (2020 data vs a 2026 system clock) ---
-    // Simulated trades continue the dataset's own timeline: they start on the day after the
-    // last market record (or after the last earlier simulated trade). Real system time is
-    // therefore not used, so the OHLC tables show one continuous, comparable history.
+    // continue the dataset's timeline
     long long lastEpoch = 0;
     DateTimeUtils::parse(orderBook.getLastMarketTimestamp(), lastEpoch);
     lastEpoch = std::max(lastEpoch, tradingLog.getLastSimulatedEpoch());
@@ -35,32 +50,34 @@ std::vector<TradeRecord> Simulator::generatePlan(const std::string& username)
     for (const std::string& product : orderBook.getKnownProducts())
     {
         double meanPrice = orderBook.getMeanPrice(product);
-        if (meanPrice <= 0) continue;
-        double usdtPerUnit = orderBook.getUsdtValue(product, 1.0, 1.0); // USDT value of price 1 x amount 1
+        if (meanPrice <= 0)
+        {
+            continue;
+        }
+        double usdtPerUnit = orderBook.getUsdtValue(product, 1.0, 1.0);
 
-        double drift = 0; // cumulative random-walk move of the "fair" price from day to day
+        double drift = 0;
         for (int day = 0; day < NUM_DAYS; ++day)
         {
-            drift += randomBetween(-0.01, 0.01);                // +/-1% move per day
+            // daily random walk drift
+            drift += randomBetween(-DAILY_DRIFT_LIMIT, DAILY_DRIFT_LIMIT);
             double reference = meanPrice * (1.0 + drift);
 
             for (int side = 0; side < 2; ++side)
             {
                 OrderBookType type = (side == 0) ? OrderBookType::ask : OrderBookType::bid;
 
-                // Asks are priced slightly ABOVE the reference, bids slightly BELOW it:
-                // a 0.2% base spread plus 0-1% random noise.
-                double edge = 0.002 + randomBetween(0.0, 0.01);
+                // spread around reference price
+                double edge = BASE_SPREAD + randomBetween(0.0, EXTRA_SPREAD);
                 double price = reference * (type == OrderBookType::ask ? 1.0 + edge : 1.0 - edge);
-                price = std::max(round8(price), 1e-8);
+                price = std::max(round8(price), MIN_VALUE);
 
-                // Trade size is chosen by VALUE (50-500 USDT) so that DOGE, ETH and BTC trades
-                // are all of a similar, affordable size, then converted to an amount.
-                double targetValue = randomBetween(50.0, 500.0);
-                double amount = std::max(round8(targetValue / (price * usdtPerUnit)), 1e-8);
+                // size trade at 50-500 USDT
+                double targetValue = randomBetween(MIN_TRADE_USDT, MAX_TRADE_USDT);
+                double amount = std::max(round8(targetValue / (price * usdtPerUnit)), MIN_VALUE);
 
-                // random time of day between 09:00:00 and 16:59:59
-                long long secondsInDay = static_cast<long long>(randomBetween(9 * 3600, 17 * 3600 - 1));
+                // pick time during market hours
+                long long secondsInDay = static_cast<long long>(randomBetween(MARKET_OPEN_SEC, MARKET_CLOSE_SEC));
                 int micros = static_cast<int>(randomBetween(0, 999999));
                 std::string timestamp = DateTimeUtils::formatDataset(
                     firstDay + day * DateTimeUtils::SECONDS_PER_DAY + secondsInDay, micros);
@@ -74,18 +91,22 @@ std::vector<TradeRecord> Simulator::generatePlan(const std::string& username)
                 r.username = username;
                 r.source = "SIM";
                 r.valueUsdt = orderBook.getUsdtValue(product, price, amount);
-                r.balanceAfter = 0; // filled in when executed
+                r.balanceAfter = 0;
                 plan.push_back(r);
             }
         }
     }
 
-    // execute in chronological order, like real trading would happen
+    // sort chronologically
     std::stable_sort(plan.begin(), plan.end(),
-        [](const TradeRecord& a, const TradeRecord& b) { return a.timestamp < b.timestamp; });
+                     [](const TradeRecord& a, const TradeRecord& b)
+                     {
+                         return a.timestamp < b.timestamp;
+                     });
     return plan;
 }
 
+// compute lowest balance dip
 double Simulator::calculateShortfall(const std::vector<TradeRecord>& plan, double startingBalance)
 {
     double running = startingBalance;
@@ -95,10 +116,15 @@ double Simulator::calculateShortfall(const std::vector<TradeRecord>& plan, doubl
         running += (t.type == OrderBookType::ask) ? t.valueUsdt : -t.valueUsdt;
         lowest = std::min(lowest, running);
     }
-    if (lowest >= 0) return 0;
-    return std::ceil(-lowest * 100.0) / 100.0; // round up to whole cents
+    if (lowest >= 0)
+    {
+        return 0;
+    }
+    // round up to whole cents
+    return std::ceil(-lowest * 100.0) / 100.0;
 }
 
+// execute trades, skipping unaffordable ones
 SimulationResult Simulator::execute(std::vector<TradeRecord>& plan, Wallet& wallet)
 {
     SimulationResult result;
@@ -107,7 +133,7 @@ SimulationResult Simulator::execute(std::vector<TradeRecord>& plan, Wallet& wall
         bool isBid = (t.type == OrderBookType::bid);
         double signedValue = isBid ? -t.valueUsdt : t.valueUsdt;
 
-        // Insufficient funds: the wallet refuses the bid, we record it as skipped and carry on.
+        // skip bids wallet cannot cover
         if (!wallet.applyTrade(signedValue, isBid ? "TRADE_BID" : "TRADE_ASK", "SIM " + t.product))
         {
             result.skipped.push_back(t);
